@@ -1,0 +1,8 @@
+# Default owners for api-cpintl/.github
+# Note: CODEOWNERS inside .github applies to this repo only.
+# Copy a tailored CODEOWNERS file into each domain repo.
+# Once an org team is created, replace @hpmbgd with @api-cpintl/maintainers.
+
+* @api-cpintl/maintainers
+/.github/workflows/ @islamarifulbgd @hpmbgd
+/SECURITY.md @islamarifulbgd @hpmbgd
