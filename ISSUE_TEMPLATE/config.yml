@@ -3,6 +3,9 @@ contact_links:
   - name: API Portal & Global Catalog
     url: https://api-cpintl.github.io/
     about: Browse published endpoints and documentation across api-cpintl.
+  - name: Organization Standards
+    url: https://github.com/api-cpintl/standards
+    about: Review naming rules, versioning policies, and public-data boundaries.
   - name: Security / Sensitive Data Exposure
-    url: mailto:bgd.cpms@cpintl.org,ariful@cpintl.org
-    about: Report vulnerabilities or accidental private data exposure privately — do not open a public issue.
+    url: mailto:bgd.cpms@cpintl.org?cc=ariful@cpintl.org
+    about: Report privately to bgd.cpms@cpintl.org and ariful@cpintl.org — do not open a public issue.

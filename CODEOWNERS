@@ -1,8 +1,12 @@
 # Default owners for api-cpintl/.github
 # Note: CODEOWNERS inside .github applies to this repo only.
 # Copy a tailored CODEOWNERS file into each domain repo.
-# Once an org team is created, replace @hpmbgd with @api-cpintl/maintainers.
+# Both emails must be verified on their respective GitHub accounts for GitHub
+# to route automatic PR review requests; optionally swap or append @hpmbgd or
+# @api-cpintl/maintainers once an organization team is created.
 
-* @api-cpintl/maintainers
-/.github/workflows/ @islamarifulbgd @hpmbgd
-/SECURITY.md @islamarifulbgd @hpmbgd
+* bgd.cpms@cpintl.org ariful@cpintl.org
+/.github/workflows/ bgd.cpms@cpintl.org ariful@cpintl.org
+/ISSUE_TEMPLATE/ bgd.cpms@cpintl.org ariful@cpintl.org
+/profile/ bgd.cpms@cpintl.org ariful@cpintl.org
+/SECURITY.md bgd.cpms@cpintl.org ariful@cpintl.org

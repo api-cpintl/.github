@@ -1,0 +1,116 @@
+name: reusable-validate-contracts
+
+on:
+  workflow_call:
+    inputs:
+      openapi-entry:
+        description: Path to OpenAPI 3.1.x entry YAML/JSON file.
+        type: string
+        default: "spec/v1/openapi.yaml"
+      redocly-config:
+        description: Path to repo Redocly config file (optional).
+        type: string
+        default: "redocly.yaml"
+      standards-repo:
+        description: Optional org standards repo providing shared Redocly ruleset.
+        type: string
+        default: "api-cpintl/standards"
+      standards-ref:
+        description: Branch, tag, or commit SHA of standards-repo.
+        type: string
+        default: "main"
+      use-org-standards:
+        description: Set true once api-cpintl/standards/rulesets/redocly.yaml exists.
+        type: boolean
+        default: false
+      schemas-dir:
+        description: Directory scanned recursively for *.schema.json files.
+        type: string
+        default: "schemas"
+      data-schema:
+        description: Optional JSON Schema file to validate JSON files matching data-glob.
+        type: string
+        default: ""
+      data-glob:
+        description: Optional glob of JSON data files (e.g. "dist/v1/countries/*.json").
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  validate-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v4
+
+      - name: Checkout org standards (optional)
+        if: ${{ inputs.use-org-standards }}
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: ${{ inputs.standards-repo }}
+          ref: ${{ inputs.standards-ref }}
+          path: .standards-tmp
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "lts/*"
+
+      - name: Lint OpenAPI 3.1 contract with Redocly CLI
+        env:
+          OPENAPI_ENTRY: ${{ inputs.openapi-entry }}
+          REDOCLY_CONFIG: ${{ inputs.redocly-config }}
+          USE_STANDARDS: ${{ inputs.use-org-standards }}
+        run: |
+          if [ ! -f "$OPENAPI_ENTRY" ]; then
+            echo "::notice::No OpenAPI entry found at $OPENAPI_ENTRY — skipping OpenAPI lint."
+            exit 0
+          fi
+
+          if ! grep -Eq '^[[:space:]]*"?openapi"?[[:space:]]*:[[:space:]]*["''']?3\.(1|2)\.[0-9]+' "$OPENAPI_ENTRY"; then
+            echo "::error file=$OPENAPI_ENTRY::Expected OpenAPI version 3.1.x (or 3.2.x)."
+            exit 1
+          fi
+
+          if [ -f "$REDOCLY_CONFIG" ]; then
+            npx --yes @redocly/cli lint "$OPENAPI_ENTRY" --config "$REDOCLY_CONFIG" --format github-actions
+          elif [ "$USE_STANDARDS" = "true" ] && [ -f ".standards-tmp/rulesets/redocly.yaml" ]; then
+            npx --yes @redocly/cli lint "$OPENAPI_ENTRY" --config ".standards-tmp/rulesets/redocly.yaml" --format github-actions
+          else
+            npx --yes @redocly/cli lint "$OPENAPI_ENTRY" --format github-actions
+          fi
+
+      - name: Compile JSON Schema Draft 2020-12 files with Ajv
+        env:
+          SCHEMAS_DIR: ${{ inputs.schemas-dir }}
+          DATA_SCHEMA: ${{ inputs.data-schema }}
+          DATA_GLOB: ${{ inputs.data-glob }}
+        run: |
+          if [ ! -d "$SCHEMAS_DIR" ] && [ -z "$DATA_SCHEMA" ]; then
+            echo "::notice::No schemas directory at $SCHEMAS_DIR — skipping Ajv checks."
+            exit 0
+          fi
+
+          mkdir -p /tmp/contract-tools
+          npm --prefix /tmp/contract-tools install --silent ajv-cli ajv-formats
+
+          if [ -d "$SCHEMAS_DIR" ]; then
+            mapfile -t SCHEMAS < <(find "$SCHEMAS_DIR" -type f -name "*.schema.json" | sort)
+            if [ "${#SCHEMAS[@]}" -eq 0 ]; then
+              echo "::notice::No *.schema.json files found in $SCHEMAS_DIR."
+            else
+              for schema in "${SCHEMAS[@]}"; do
+                echo "Compiling schema: $schema"
+                /tmp/contract-tools/node_modules/.bin/ajv compile                   --spec=draft2020                   -c ajv-formats                   --strict=false                   -s "$schema"
+              done
+            fi
+          fi
+
+          if [ -n "$DATA_SCHEMA" ] && [ -n "$DATA_GLOB" ]; then
+            echo "Validating JSON data against $DATA_SCHEMA"
+            /tmp/contract-tools/node_modules/.bin/ajv validate               --spec=draft2020               -c ajv-formats               --strict=false               -s "$DATA_SCHEMA"               -d "$DATA_GLOB"
+          fi

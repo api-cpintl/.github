@@ -1,0 +1,43 @@
+name: validate-self
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    uses: ./.github/workflows/reusable-validate-docs.yml
+    with:
+      link-check-mode: offline
+
+  safety:
+    uses: ./.github/workflows/reusable-secret-pii-guard.yml
+    with:
+      scan-history: true
+
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate workflow files with actionlint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(curl -fsSL             -H "Authorization: Bearer $GH_TOKEN"             https://api.github.com/repos/rhysd/actionlint/releases/latest             | python -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+          VER="${TAG#v}"
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/${TAG}/actionlint_${VER}_linux_amd64.tar.gz"             -o /tmp/actionlint.tar.gz
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          chmod +x /tmp/actionlint
+          /tmp/actionlint -color

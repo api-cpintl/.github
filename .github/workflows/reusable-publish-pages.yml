@@ -1,0 +1,122 @@
+name: reusable-publish-pages
+
+on:
+  workflow_call:
+    inputs:
+      publish-dir:
+        description: Built static directory to deploy to GitHub Pages.
+        type: string
+        default: "dist"
+      artifact-name:
+        description: Optional uploaded artifact name containing built output (empty = use publish-dir from repo checkout).
+        type: string
+        default: ""
+      pages-environment:
+        description: GitHub Environment name used for Pages deployment.
+        type: string
+        default: "github-pages"
+      notify-portal:
+        description: Send repository_dispatch to api-cpintl.github.io when PORTAL_DISPATCH_TOKEN is set.
+        type: boolean
+        default: false
+      portal-repo:
+        description: Target portal repository for catalog refresh dispatch.
+        type: string
+        default: "api-cpintl/api-cpintl.github.io"
+      event-type:
+        description: repository_dispatch event_type sent to portal-repo.
+        type: string
+        default: "api-published"
+      domain-slug:
+        description: Domain repository slug (e.g. geo, brand, terminology, google-catalog).
+        type: string
+        default: ""
+    secrets:
+      PORTAL_DISPATCH_TOKEN:
+        description: Fine-grained token with Contents write access to portal-repo (optional).
+        required: false
+    outputs:
+      page_url:
+        description: Deployed GitHub Pages URL.
+        value: ${{ jobs.deploy.outputs.page_url }}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.pages-environment }}
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        if: ${{ inputs.artifact-name == '' }}
+        uses: actions/checkout@v4
+
+      - name: Download built artifact
+        if: ${{ inputs.artifact-name != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ inputs.publish-dir }}
+
+      - name: Verify publish directory and Pages size cap
+        env:
+          PUBLISH_DIR: ${{ inputs.publish-dir }}
+        run: |
+          if [ ! -d "$PUBLISH_DIR" ]; then
+            echo "::error::Publish directory '$PUBLISH_DIR' not found."
+            exit 1
+          fi
+          if [ -z "$(ls -A "$PUBLISH_DIR")" ]; then
+            echo "::error::Publish directory '$PUBLISH_DIR' is empty."
+            exit 1
+          fi
+          SIZE_MB=$(du -sm "$PUBLISH_DIR" | awk '{print $1}')
+          echo "Built site size: ${SIZE_MB} MB"
+          if [ "$SIZE_MB" -ge 950 ]; then
+            echo "::error::Site size (${SIZE_MB} MB) approaches GitHub Pages 1 GB hard limit."
+            exit 1
+          elif [ "$SIZE_MB" -ge 500 ]; then
+            echo "::warning::Site size (${SIZE_MB} MB) exceeds 500 MB — consider splitting the domain or moving large assets to R2."
+          fi
+          touch "$PUBLISH_DIR/.nojekyll"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ inputs.publish-dir }}
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Notify portal catalog repository (optional)
+        if: ${{ inputs.notify-portal }}
+        env:
+          PORTAL_DISPATCH_TOKEN: ${{ secrets.PORTAL_DISPATCH_TOKEN }}
+          PORTAL_REPO: ${{ inputs.portal-repo }}
+          EVENT_TYPE: ${{ inputs.event-type }}
+          DOMAIN_SLUG: ${{ inputs.domain-slug }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          REPO_NAME: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$PORTAL_DISPATCH_TOKEN" ]; then
+            echo "::warning::PORTAL_DISPATCH_TOKEN secret not set — skipping catalog dispatch to $PORTAL_REPO."
+            exit 0
+          fi
+          curl -fsSL -X POST             -H "Accept: application/vnd.github+json"             -H "Authorization: Bearer $PORTAL_DISPATCH_TOKEN"             -H "X-GitHub-Api-Version: 2022-11-28"             "https://api.github.com/repos/${PORTAL_REPO}/dispatches"             -d "$(python3 -c 'import json,os; print(json.dumps({"event_type": os.environ["EVENT_TYPE"], "client_payload": {"repo": os.environ["REPO_NAME"], "domain": os.environ["DOMAIN_SLUG"], "page_url": os.environ["PAGE_URL"], "sha": os.environ["COMMIT_SHA"]}}))')"
+          echo "Dispatched ${EVENT_TYPE} to ${PORTAL_REPO}."

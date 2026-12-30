@@ -1,0 +1,53 @@
+name: New Domain API Proposal
+description: Propose a new prefix-free domain repository in api-cpintl.
+title: "[new-api] "
+labels: ["enhancement", "governance"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Confirm that all proposed data is public, license-cleared, and free of
+        beneficiary, patient, staff, or internal financial records. Organization
+        owners (bgd.cpms@cpintl.org and ariful@cpintl.org) review new domain repos.
+  - type: input
+    id: repo-slug
+    attributes:
+      label: Proposed repository name (lowercase kebab-case, no api- prefix)
+      description: Example - geo, terminology, research-meta, workspace-schemas, google-catalog
+      placeholder: research-meta
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Scope and expected consumers
+      description: What static GET endpoints, schemas, or adapter manifests will this repository publish?
+    validations:
+      required: true
+  - type: textarea
+    id: licensing
+    attributes:
+      label: Data source and redistribution license
+      description: Confirm upstream licensing permits public CC-BY-4.0 or equivalent JSON hosting (or x-provenance adapter tracking).
+    validations:
+      required: true
+  - type: dropdown
+    id: size-estimate
+    attributes:
+      label: Estimated built dist/ size
+      options:
+        - Under 50 MB
+        - 50 MB to 250 MB
+        - 250 MB to 500 MB (monitor Pages cap)
+        - Over 500 MB (needs split or Cloudflare R2)
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Public-data boundary confirmation
+      options:
+        - label: No beneficiary, patient, camp-operational, or personal contact data is included.
+          required: true
+        - label: Repository will follow the prefix-free api-cpintl structure and reusable workflows.
+          required: true

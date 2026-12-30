@@ -1,0 +1,34 @@
+name: Schema or OpenAPI Change
+description: Propose an additive or breaking change to an OpenAPI 3.1.2 spec or JSON Schema.
+title: "[schema] "
+labels: ["schema"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: Target endpoint, spec, or schema path
+      placeholder: spec/v1/paths/countries.yaml
+    validations:
+      required: true
+  - type: dropdown
+    id: compatibility
+    attributes:
+      label: Backward compatibility impact
+      options:
+        - Patch (description/example/typo only)
+        - Minor (additive optional field or new endpoint on /v1/)
+        - Major / Breaking (requires new /v2/ path + deprecation window)
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed change details
+      description: Describe added, modified, or deprecated fields, enum values, or error responses.
+    validations:
+      required: true
+  - type: textarea
+    id: migration
+    attributes:
+      label: Migration notes (required for breaking changes)
+      description: Include proposed deprecation date and sunset window (minimum 90 days recommended).

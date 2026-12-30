@@ -1,0 +1,118 @@
+name: reusable-validate-docs
+
+on:
+  workflow_call:
+    inputs:
+      standards-repo:
+        description: Optional org standards repo providing shared rulesets.
+        type: string
+        default: "api-cpintl/standards"
+      standards-ref:
+        description: Branch, tag, or commit SHA of standards-repo.
+        type: string
+        default: "main"
+      use-org-standards:
+        description: Set true once api-cpintl/standards/rulesets exists.
+        type: boolean
+        default: false
+      link-check-mode:
+        description: "offline (relative links only), online (external URLs too), or skip."
+        type: string
+        default: "offline"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v4
+
+      - name: Checkout org standards (optional)
+        if: ${{ inputs.use-org-standards }}
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: ${{ inputs.standards-repo }}
+          ref: ${{ inputs.standards-ref }}
+          path: .standards-tmp
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "lts/*"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install yamllint
+        run: python -m pip install --quiet yamllint
+
+      - name: Lint Markdown files
+        env:
+          USE_STANDARDS: ${{ inputs.use-org-standards }}
+        run: |
+          if [ "$USE_STANDARDS" = "true" ] && [ -f ".standards-tmp/rulesets/markdownlint.json" ]; then
+            CONFIG_PATH=".standards-tmp/rulesets/markdownlint.json"
+          else
+            cat > /tmp/markdownlint-default.json <<'JSON'
+          {
+            "default": true,
+            "MD013": false,
+            "MD024": { "siblings_only": true },
+            "MD025": { "front_matter_title": "" },
+            "MD033": false,
+            "MD041": false
+          }
+          JSON
+            CONFIG_PATH="/tmp/markdownlint-default.json"
+          fi
+          npx --yes markdownlint-cli2             --config "$CONFIG_PATH"             "**/*.md" "#node_modules" "#dist" "#.standards-tmp"
+
+      - name: Lint YAML files
+        run: |
+          cat > /tmp/yamllint-default.yaml <<'YAML'
+          extends: default
+          ignore: |
+            node_modules/
+            dist/
+            .standards-tmp/
+          rules:
+            line-length: disable
+            document-start: disable
+            truthy:
+              allowed-values: ["true", "false", "yes", "no", "on", "off"]
+              check-keys: false
+          YAML
+          yamllint -c /tmp/yamllint-default.yaml .
+
+      - name: Check links (offline mode)
+        if: ${{ inputs.link-check-mode == 'offline' }}
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline
+            --no-progress
+            --exclude-path dist
+            --exclude-path node_modules
+            --exclude-path .standards-tmp
+            "**/*.md"
+          fail: true
+
+      - name: Check links (online mode)
+        if: ${{ inputs.link-check-mode == 'online' }}
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress
+            --accept 200,204,429
+            --exclude-path dist
+            --exclude-path node_modules
+            --exclude-path .standards-tmp
+            --exclude '^mailto:'
+            "**/*.md"
+          fail: true
