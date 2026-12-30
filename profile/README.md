@@ -29,5 +29,5 @@ Every repository in this organization serves versioned, open-CORS JSON endpoints
 ## Governance & Contact
 
 * Propose a domain API or report a broken endpoint via repository Issues.
-* Report security or accidental data-exposure concerns privately to `bgd.cpms@cpintl.org` (see `SECURITY.md`).
+* Report security or accidental data-exposure concerns privately to `ariful@cpintl.org` , or `bgd.cpms@cpintl.org` (see `SECURITY.md`).
 * Code and workflows: **Apache-2.0**. Public datasets and docs: **CC-BY-4.0** unless noted otherwise in a domain repository.
