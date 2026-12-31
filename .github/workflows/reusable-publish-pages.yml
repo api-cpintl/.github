@@ -60,7 +60,7 @@ jobs:
     steps:
       - name: Checkout repository
         if: ${{ inputs.artifact-name == '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download built artifact
         if: ${{ inputs.artifact-name != '' }}
